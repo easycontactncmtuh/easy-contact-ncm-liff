@@ -223,7 +223,7 @@ assessButton.addEventListener("click", async () => {
       throw new Error("ไม่พบ LINE ID token");
     }
 
-    const assessResponse = await fetch(BACKEND_URL, {
+    const assessResponse = await fetchWithRetry(BACKEND_URL, {
       method: "POST",
       headers: {
         "Content-Type": "text/plain;charset=utf-8"
