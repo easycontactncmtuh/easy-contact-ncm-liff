@@ -6,6 +6,7 @@
   <title>Easy Contact NCM</title>
 
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <script src="./register.js"></script>
 </head>
 
 <body>
@@ -60,7 +61,32 @@ if (!idToken) {
 }
 
 const BACKEND_URL = "https://script.google.com/macros/s/AKfycbweDtqTMk4xpxnr8-4e3MAfCt3xLwKf5RRcXL9-R1h5nk4t4r3nY7xD9gG8eoZUlPBh/exec";
+// เปิดหน้าลงทะเบียน NCM
+const mode = params.get("mode");
 
+if (mode === "register" && !consultId) {
+
+  if (typeof window.renderNCMRegister !== "function") {
+    throw new Error("ไม่สามารถโหลดหน้าลงทะเบียน NCM ได้");
+  }
+
+  await window.renderNCMRegister(BACKEND_URL);
+
+  status.style.display = "none";
+  document.querySelector("h2").style.display = "none";
+
+  return;
+
+}
+
+  status.style.display = "none";
+  document.querySelector("h2").style.display = "none";
+
+  await window.renderNCMRegister(BACKEND_URL);
+
+  return;
+
+}
 async function fetchWithRetry(url, options, maxAttempts = 3) {
   let lastError;
 
