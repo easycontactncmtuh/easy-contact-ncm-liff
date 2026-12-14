@@ -1,15 +1,155 @@
 <!DOCTYPE html>
-<html>
+<html lang="th">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Easy Contact NCM</title>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <script src="./register.js"></script>
+  <style>
+    /* Scoped to the Consult screen. The registration page keeps its own UI. */
+    body.ncm-consult-mode {
+      margin: 0;
+      background: #f7f3fb;
+      color: #30243e;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      font-size: 16px;
+      line-height: 1.55;
+    }
+    #ncmConsultApp, #ncmConsultApp * { box-sizing: border-box; }
+    #ncmConsultApp [hidden] { display: none !important; }
+    #ncmConsultApp {
+      --purple: #7136a6;
+      --purple-dark: #4b246d;
+      --lavender: #f3ecfa;
+      --ink: #30243e;
+      --muted: #655a70;
+      --border: #e8dff0;
+      max-width: 560px;
+      padding: 16px 16px 24px;
+      padding-bottom: max(24px, env(safe-area-inset-bottom));
+      margin: 0 auto;
+    }
+    #ncmConsultApp h2, #ncmConsultApp h3, #ncmConsultApp p { margin: 0; }
+    #ncmConsultApp .hero {
+      position: relative;
+      overflow: hidden;
+      padding: 24px 22px 27px;
+      border-radius: 22px;
+      color: #4b246d;
+      background: linear-gradient(125deg, #e8d8fb 0%, #f3eafb 65%, #fff0b7 100%);
+      border: 1px solid #e6d8f2;
+    }
+    #ncmConsultApp .hero:after {
+      content: "";
+      position: absolute;
+      width: 160px;
+      height: 160px;
+      right: -75px;
+      bottom: -90px;
+      background: #f9db6a;
+      border-radius: 50%;
+      opacity: .55;
+      pointer-events: none;
+    }
+    #ncmConsultApp .brand { font-size: 11px; font-weight: 800; letter-spacing: .105em; }
+    #ncmConsultApp .hero h2 { font-size: clamp(24px, 6vw, 31px); line-height: 1.27; margin: 9px 0 5px; font-weight: 800; }
+    #ncmConsultApp .subtitle { font-size: 13px; color: #624977; }
+    #ncmConsultApp .card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 19px;
+      padding: 18px;
+      margin-top: 13px;
+      box-shadow: 0 3px 12px rgba(68, 37, 93, .045);
+    }
+    #ncmConsultApp .identity { display: flex; align-items: center; gap: 12px; }
+    #ncmConsultApp .identity-icon {
+      flex: 0 0 44px;
+      width: 44px; height: 44px; border-radius: 15px;
+      display: grid; place-items: center;
+      background: #f0e5fa; color: var(--purple);
+    }
+    #ncmConsultApp svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    #ncmConsultApp .identity-copy { min-width: 0; flex: 1; }
+    #ncmConsultApp .identity-copy p { overflow-wrap: anywhere; }
+    #ncmConsultApp .identity-name { font-size: 15px; font-weight: 750; }
+    #ncmConsultApp .micro { color: var(--muted); font-size: 12px; }
+    #ncmConsultApp .verified {
+      margin-left: auto; flex-shrink: 0; color: #1f7047; background: #e6f5eb;
+      padding: 5px 8px; border-radius: 99px; font-size: 11px; font-weight: 750;
+    }
+    #ncmConsultApp .state-banner {
+      background: #fff2c5; color: #745712;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+      border-radius: 12px; padding: 10px; text-align: center;
+      font-size: 14px; font-weight: 750; margin-bottom: 17px;
+    }
+    #ncmConsultApp .state-banner[data-stage="acknowledged"] { background: #f0e6fb; color: #5d2988; }
+    #ncmConsultApp .state-banner[data-stage="assessed"] { background: #e4f4e9; color: #1e6741; }
+    #ncmConsultApp .state-banner .state-dot { width: 8px; height: 8px; background: currentColor; border-radius: 50%; flex-shrink: 0; }
+    #ncmConsultApp .label { font-size: 12px; color: var(--muted); }
+    #ncmConsultApp .consult-id {
+      font-size: clamp(21px, 6vw, 27px); font-weight: 800;
+      color: var(--purple); line-height: 1.3; margin-top: 4px;
+      overflow-wrap: anywhere;
+    }
+    #ncmConsultApp .rule { height: 1px; background: var(--border); margin: 17px 0; }
+    #ncmConsultApp .topic { background: #f5effb; border-radius: 13px; padding: 14px; }
+    #ncmConsultApp .topic-title {
+      color: var(--purple-dark); display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 750; margin-bottom: 8px;
+    }
+    #ncmConsultApp #consultContent { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; line-height: 1.65; }
+    #ncmConsultApp .topic-list { padding: 0 0 0 20px; margin: 0; }
+    #ncmConsultApp .topic-list li + li { margin-top: 5px; }
+    #ncmConsultApp .topic-list li::marker { color: var(--purple); }
+    #ncmConsultApp .section-heading { font-size: 17px; font-weight: 750; color: var(--purple-dark); margin-bottom: 13px; }
+    #ncmConsultApp .step { display: flex; align-items: flex-start; gap: 11px; }
+    #ncmConsultApp .step + .step { margin-top: 16px; }
+    #ncmConsultApp .step-number {
+      width: 30px; height: 30px; flex: 0 0 30px; border-radius: 50%;
+      display: grid; place-items: center; background: #f0eaf6; color: #71627d;
+      font-weight: 750; font-size: 13px; margin-top: 1px;
+    }
+    #ncmConsultApp .step[data-state="active"] .step-number { background: var(--purple); color: #fff; }
+    #ncmConsultApp .step[data-state="done"] .step-number { background: #e2f3e9; color: #216c43; }
+    #ncmConsultApp .step-body { flex: 1; min-width: 0; }
+    #ncmConsultApp .step-title { font-weight: 750; font-size: 15px; }
+    #ncmConsultApp .step-copy { font-size: 12px; color: var(--muted); margin: 4px 0 10px; }
+    #ncmConsultApp .action {
+      display: flex; width: 100%; min-height: 48px; align-items: center; justify-content: center;
+      padding: 12px 10px; border: 1px solid transparent; border-radius: 12px;
+      font: inherit; font-size: 15px; font-weight: 750;
+      background: var(--purple); color: #fff; cursor: pointer;
+      touch-action: manipulation; text-align: center;
+    }
+    #ncmConsultApp .action:not(:disabled):active { background: #592783; }
+    #ncmConsultApp .action:focus-visible { outline: 3px solid #a67bd1; outline-offset: 3px; }
+    #ncmConsultApp .action:disabled { background: #f0edf3; color: #746b7a; cursor: default; border-color: #e8e2ed; }
+    #ncmConsultApp .step[data-state="done"] .action:disabled { background: #e8f5ec; color: #246b42; border-color: #d8ede0; }
+    #ncmConsultApp .feedback { overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; color: #246b42; }
+    #ncmConsultApp .feedback:not(:empty) { margin-top: 9px; }
+    #ncmConsultApp .feedback[data-error="true"] { color: #9d332e; }
+    #ncmConsultApp .waiting { display: flex; align-items: center; gap: 13px; color: var(--muted); }
+    #ncmConsultApp .spinner { width: 26px; height: 26px; flex: 0 0 26px; border: 3px solid #eadcf7; border-top-color: var(--purple); border-radius: 50%; animation: ncm-spin 0.9s linear infinite; }
+    #ncmConsultApp .waiting[data-error="true"] { color: #942f2b; display: block; }
+    #ncmConsultApp .waiting[data-error="true"] .spinner { display: none; }
+    @keyframes ncm-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { #ncmConsultApp .spinner { animation: none; } }
+    #ncmConsultApp .footer { text-align: center; font-size: 11px; color: #756684; margin-top: 19px; }
+    @media (max-width: 360px) {
+      #ncmConsultApp { padding-left: 11px; padding-right: 11px; }
+      #ncmConsultApp .card { padding: 15px; }
+      #ncmConsultApp .hero { padding: 21px 16px; }
+      #ncmConsultApp .identity { gap: 8px; }
+      #ncmConsultApp .verified { font-size: 10px; padding: 4px 6px; }
+    }
+  </style>
 </head>
 <body>
+  <!-- The original register-mode DOM is preserved. -->
   <h2>Easy Contact NCM</h2>
-  <p id="status">Diagnostic V15: Loading...</p>
+  <p id="status">กำลังเชื่อมต่อระบบ...</p>
   <div id="consultDetail" style="display:none;">
     <p><strong>เรื่องที่ส่งปรึกษา</strong></p>
     <p id="consultContent"></p>
@@ -18,43 +158,206 @@
   <p id="ackStatus"></p>
   <button id="assessButton" style="display:none;">ประเมินผู้ป่วยแล้ว</button>
   <p id="assessStatus"></p>
+
+  <!-- Only cloned in Consult mode. No registration elements are restyled. -->
+  <template id="ncmConsultTemplate">
+    <main id="ncmConsultApp">
+      <header class="hero">
+        <div class="brand">READY AND EASY CONTACT • NCM TUH</div>
+        <h2>รับปรึกษาผู้ป่วย</h2>
+        <p class="subtitle">ระบบสำหรับพยาบาลผู้จัดการรายกรณี</p>
+      </header>
+
+      <div id="statusCard" class="card waiting">
+        <span class="spinner" aria-hidden="true"></span>
+        <p id="status" role="status" aria-live="polite">กำลังเชื่อมต่อระบบ...</p>
+      </div>
+
+      <div id="verifiedConsult" hidden>
+        <section class="card identity" aria-label="ข้อมูลผู้รับปรึกษา">
+          <span class="identity-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/><path d="m16 4 2 2 3-3"/></svg>
+          </span>
+          <div class="identity-copy">
+            <p class="micro">ผู้รับปรึกษา (NCM)</p>
+            <p class="identity-name" id="ncmVerifiedName"></p>
+          </div>
+          <span class="verified">✓ ยืนยันสิทธิ์แล้ว</span>
+        </section>
+
+        <section class="card" aria-label="รายละเอียด Consult">
+          <div id="consultState" class="state-banner" data-stage="pending" role="status" aria-live="polite">
+            <span class="state-dot" aria-hidden="true"></span>
+            <span id="consultStateText">รอรับ Consult</span>
+          </div>
+          <p class="label">รหัสการส่งปรึกษา</p>
+          <p id="visibleConsultId" class="consult-id"></p>
+          <div class="rule"></div>
+          <div id="consultDetail" class="topic">
+            <div class="topic-title">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h6"/></svg>
+              เรื่องที่ส่งปรึกษา
+            </div>
+            <div id="consultContent"></div>
+          </div>
+        </section>
+
+        <section class="card" aria-label="ขั้นตอนการดำเนินงาน">
+          <h3 class="section-heading">ขั้นตอนการดำเนินงาน</h3>
+          <div id="ackStep" class="step" data-state="active">
+            <span id="ackStepIcon" class="step-number" aria-hidden="true">1</span>
+            <div class="step-body">
+              <p class="step-title">รับ Consult</p>
+              <p class="step-copy">กรุณารับ Consult ภายใน 120 นาที</p>
+              <button id="ackButton" type="button" class="action" disabled>รับ Consult</button>
+              <p id="ackStatus" class="feedback" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+          <div class="rule"></div>
+          <div id="assessStep" class="step" data-state="waiting">
+            <span id="assessStepIcon" class="step-number" aria-hidden="true">2</span>
+            <div class="step-body">
+              <p class="step-title">ประเมินผู้ป่วย</p>
+              <p id="assessHint" class="step-copy">รับ Consult ก่อน เพื่อเปิดการบันทึกการประเมิน</p>
+              <button id="assessButton" type="button" class="action" disabled>ประเมินผู้ป่วยแล้ว</button>
+              <p id="assessStatus" class="feedback" role="status" aria-live="polite"></p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <footer class="footer">
+        Ready and Easy Contact NCM<br>
+        โรงพยาบาลธรรมศาสตร์เฉลิมพระเกียรติ
+      </footer>
+    </main>
+  </template>
+
   <script>
     const LIFF_ID = "2011629396-n8tvniQM";
+    const initialParams = new URLSearchParams(window.location.search);
+    let isRegisterRoute = initialParams.get("mode") === "register" && !initialParams.get("consultId");
+
+    // Decide the route after LIFF init, which may restore query parameters.
+    // Registration may rely on the original DOM. Only replace it for Consult.
+    function mountConsultLayout() {
+      if (document.getElementById("ncmConsultApp")) return document.getElementById("status");
+      const layout = document.getElementById("ncmConsultTemplate").content.cloneNode(true);
+      document.querySelector("body > h2").remove();
+      ["status", "consultDetail", "ackButton", "ackStatus", "assessButton", "assessStatus"]
+        .forEach(id => document.getElementById(id).remove());
+      document.body.classList.add("ncm-consult-mode");
+      document.title = "Easy Contact NCM | TUH";
+      document.body.appendChild(layout);
+      return document.getElementById("status");
+    }
+
+    function setLoadingStatus(status, diagnostic, thaiText) {
+      status.textContent = isRegisterRoute ? diagnostic : thaiText;
+    }
+
+    // Display standard checkbox topics separately without splitting arbitrary Other text.
+    // Keep unknown/free-text content exactly as returned, including its punctuation.
+    function renderConsultContent(container, value) {
+      const raw = value ? String(value) : "ไม่มีรายละเอียดการส่งปรึกษา";
+      const knownTopics = [
+        "ประเมินผู้ป่วยรายใหม่ (New case / Re-admission)",
+        "เตรียมความพร้อมก่อนการรักษา",
+        "ประเมินและจัดการอาการ",
+        "ป้องกันและจัดการภาวะแทรกซ้อนระหว่างการรักษา",
+        "ดูแลเฉพาะทางและอุปกรณ์การแพทย์"
+      ];
+      const items = [];
+      let remaining = raw;
+      while (remaining) {
+        const topic = knownTopics.find(item => remaining.startsWith(item + ", "));
+        if (!topic) {
+          items.push(remaining);
+          break;
+        }
+        items.push(topic);
+        remaining = remaining.slice(topic.length + 2);
+      }
+      container.textContent = "";
+      if (items.length <= 1) {
+        container.textContent = raw;
+        return;
+      }
+      const list = document.createElement("ul");
+      list.className = "topic-list";
+      items.forEach(item => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        list.appendChild(li);
+      });
+      container.appendChild(list);
+    }
+
+    // Presentation only: backend remains the source of truth for these stages.
+    function renderConsultStage(stage) {
+      const ackDone = stage === "acknowledged" || stage === "assessed";
+      const assessDone = stage === "assessed";
+      const ackButton = document.getElementById("ackButton");
+      const assessButton = document.getElementById("assessButton");
+
+      document.getElementById("consultState").dataset.stage = stage;
+      document.getElementById("consultStateText").textContent =
+        assessDone ? "ประเมินผู้ป่วยเรียบร้อยแล้ว" :
+        ackDone ? "รับ Consult แล้ว • รอประเมินผู้ป่วย" : "รอรับ Consult";
+
+      document.getElementById("ackStep").dataset.state = ackDone ? "done" : "active";
+      document.getElementById("assessStep").dataset.state = assessDone ? "done" : ackDone ? "active" : "waiting";
+      document.getElementById("ackStepIcon").textContent = ackDone ? "✓" : "1";
+      document.getElementById("assessStepIcon").textContent = assessDone ? "✓" : "2";
+      ackButton.disabled = ackDone;
+      ackButton.textContent = ackDone ? "รับ Consult แล้ว" : "รับ Consult";
+      assessButton.disabled = !ackDone || assessDone;
+      assessButton.textContent = "ประเมินผู้ป่วยแล้ว";
+      document.getElementById("assessHint").textContent = assessDone
+        ? "บันทึกการประเมินเสร็จสิ้น"
+        : ackDone ? "กดบันทึกเมื่อประเมินผู้ป่วยเรียบร้อยแล้ว ภายใน 48 ชั่วโมง"
+        : "รับ Consult ก่อน เพื่อเปิดการบันทึกการประเมิน";
+    }
 
     async function initializeLIFF() {
-      const status = document.getElementById("status");
+      let status = document.getElementById("status");
       try {
-        status.textContent = "STEP 1: Checking LIFF SDK";
+        setLoadingStatus(status, "STEP 1: Checking LIFF SDK", "กำลังเชื่อมต่อ LINE...");
         if (typeof liff === "undefined") {
           throw new Error("LIFF SDK not loaded");
         }
-        status.textContent = "STEP 2: Initializing LIFF";
+        setLoadingStatus(status, "STEP 2: Initializing LIFF", "กำลังเริ่มต้นระบบ...");
         await liff.init({
           liffId: LIFF_ID,
           withLoginOnExternalBrowser: true
         });
-        status.textContent = "STEP 3: LIFF initialized";
+        const params = new URLSearchParams(window.location.search);
+        isRegisterRoute = params.get("mode") === "register" && !params.get("consultId");
+        if (!isRegisterRoute) status = mountConsultLayout();
+        setLoadingStatus(status, "STEP 3: LIFF initialized", "กำลังตรวจสอบการเข้าสู่ระบบ...");
         if (!liff.isLoggedIn()) {
-          status.textContent = "LINE Login required";
+          setLoadingStatus(status, "LINE Login required", "กรุณาเข้าสู่ระบบ LINE แล้วเปิดลิงก์อีกครั้ง");
+          if (!isRegisterRoute) document.getElementById("statusCard").dataset.error = "true";
           return;
         }
-        status.textContent = "STEP 4: Getting LINE profile";
+        setLoadingStatus(status, "STEP 4: Getting LINE profile", "กำลังยืนยันตัวตนผ่าน LINE...");
         const profile = await liff.getProfile();
-        status.textContent = "STEP 5: LINE profile loaded";
+        setLoadingStatus(status, "STEP 5: LINE profile loaded", "กำลังตรวจสอบสิทธิ์รับ Consult...");
 
-        const params = new URLSearchParams(window.location.search);
         const consultId = params.get("consultId");
-        status.textContent =
-          "LINE authentication successful | NCM: " +
-          profile.displayName + " | Consult ID: " +
-          (consultId || "ไม่พบ Consult ID");
+        if (isRegisterRoute) {
+          status.textContent =
+            "LINE authentication successful | NCM: " +
+            profile.displayName + " | Consult ID: " +
+            (consultId || "ไม่พบ Consult ID");
+        }
         const idToken = liff.getIDToken();
         if (!idToken) {
           throw new Error("ไม่พบ LINE ID token");
         }
         const BACKEND_URL = "https://script.google.com/macros/s/AKfycbweDtqTMk4xpxnr8-4e3MAfCt3xLwKf5RRcXL9-R1h5nk4t4r3nY7xD9gG8eoZUlPBh/exec";
 
-        // เปิดหน้าลงทะเบียน NCM
+        // Original registration flow — unchanged.
         const mode = params.get("mode");
         if (mode === "register" && !consultId) {
           if (typeof window.renderNCMRegister !== "function") {
@@ -101,38 +404,32 @@
 
         const ackButton = document.getElementById("ackButton");
         const ackStatus = document.getElementById("ackStatus");
-        const consultDetail = document.getElementById("consultDetail");
         const consultContent = document.getElementById("consultContent");
         const assessButton = document.getElementById("assessButton");
         const assessStatus = document.getElementById("assessStatus");
-        consultContent.textContent = result.consultContent || "ไม่มีรายละเอียดการส่งปรึกษา";
-        consultDetail.style.display = "block";
 
-        // แสดงปุ่มตามสถานะปัจจุบันของ Consult
+        // No Consult details are displayed before backend verification succeeds.
+        document.getElementById("ncmVerifiedName").textContent = result.ncmName || result.displayName || profile.displayName || "NCM";
+        document.getElementById("visibleConsultId").textContent = result.consultId || consultId || "ไม่พบ Consult ID";
+        renderConsultContent(consultContent, result.consultContent);
+
         if (result.isAssessed) {
-          ackButton.style.display = "inline-block";
-          ackButton.disabled = true;
-          ackButton.textContent = "รับ Consult แล้ว";
-          assessButton.style.display = "inline-block";
-          assessButton.disabled = true;
-          assessButton.textContent = "ประเมินผู้ป่วยแล้ว";
+          renderConsultStage("assessed");
           ackStatus.textContent = "Consult นี้ถูกรับแล้วโดย " + result.ncmName;
           assessStatus.textContent = "ประเมินผู้ป่วยเรียบร้อยแล้ว";
         } else if (result.isAcknowledged) {
-          ackButton.style.display = "inline-block";
-          ackButton.disabled = true;
-          ackButton.textContent = "รับ Consult แล้ว";
+          renderConsultStage("acknowledged");
           ackStatus.textContent = "Consult นี้ถูกรับแล้วโดย " + result.ncmName;
-          assessButton.style.display = "inline-block";
-          assessButton.disabled = false;
         } else {
-          ackButton.style.display = "inline-block";
+          renderConsultStage("pending");
         }
 
         ackButton.addEventListener("click", async () => {
-          // ป้องกันการกดซ้ำระหว่างกำลังส่งข้อมูล
+          // Original duplicate-click guard and backend request.
           ackButton.disabled = true;
           ackButton.textContent = "กำลังรับ Consult...";
+          ackStatus.textContent = "";
+          ackStatus.dataset.error = "false";
           try {
             const currentIdToken = liff.getIDToken();
             if (!currentIdToken) {
@@ -153,25 +450,24 @@
             }
             if (ackResult.alreadyAcknowledged) {
               ackStatus.textContent = "Consult นี้ถูกรับแล้วโดย " + ackResult.ncmName;
-              ackButton.textContent = "รับ Consult แล้ว";
             } else {
               ackStatus.textContent = "รับ Consult เรียบร้อย โดย " + ackResult.ncmName;
-              ackButton.textContent = "รับ Consult แล้ว";
             }
-            // เมื่อ Consult ถูกรับแล้ว ให้แสดงปุ่ม Assessment
-            assessButton.style.display = "inline-block";
-            assessButton.disabled = false;
+            renderConsultStage("acknowledged");
           } catch (error) {
             ackStatus.textContent = "เกิดข้อผิดพลาด: " + (error.message || String(error));
+            ackStatus.dataset.error = "true";
             ackButton.disabled = false;
             ackButton.textContent = "รับ Consult";
           }
         });
 
         assessButton.addEventListener("click", async () => {
-          // ป้องกันการกดซ้ำระหว่างกำลังส่งข้อมูล
+          // Original duplicate-click guard, retry and backend request.
           assessButton.disabled = true;
-          assessButton.textContent = "กำลังบันทึก Assessment...";
+          assessButton.textContent = "กำลังบันทึกการประเมิน...";
+          assessStatus.textContent = "";
+          assessStatus.dataset.error = "false";
           try {
             const currentIdToken = liff.getIDToken();
             if (!currentIdToken) {
@@ -195,20 +491,27 @@
             } else {
               assessStatus.textContent = "บันทึกการประเมินเรียบร้อย โดย " + assessResult.ncmName;
             }
-            assessButton.textContent = "ประเมินผู้ป่วยแล้ว";
+            renderConsultStage("assessed");
           } catch (error) {
             assessStatus.textContent = "เกิดข้อผิดพลาด: " + (error.message || String(error));
+            assessStatus.dataset.error = "true";
             assessButton.disabled = false;
             assessButton.textContent = "ประเมินผู้ป่วยแล้ว";
           }
         });
 
-        status.textContent =
-          "Backend verification successful | NCM: " +
-          (result.displayName || profile.displayName) + " | Consult ID: " +
-          (consultId || "ไม่พบ Consult ID");
+        document.getElementById("statusCard").hidden = true;
+        document.getElementById("verifiedConsult").hidden = false;
       } catch (error) {
-        status.textContent = "LIFF ERROR: " + (error.message || String(error));
+        const errorText = (error.message || String(error));
+        if (!isRegisterRoute && !document.getElementById("ncmConsultApp")) status = mountConsultLayout();
+        status.textContent = isRegisterRoute ? "LIFF ERROR: " + errorText : "ไม่สามารถเปิดรายการนี้ได้: " + errorText;
+        if (!isRegisterRoute) {
+          document.getElementById("verifiedConsult").hidden = true;
+          const statusCard = document.getElementById("statusCard");
+          statusCard.hidden = false;
+          statusCard.dataset.error = "true";
+        }
         console.error(error);
       }
     }
