@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Easy Contact NCM</title>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
-  <script src="./register.js"></script>
+  <script src="./register.js?v=1354b"></script>
   <style>
     /* Scoped to the Consult screen. The registration page keeps its own UI. */
     body.ncm-consult-mode {
@@ -236,8 +236,38 @@
   <script>
     const LIFF_ID = "2011629396-n8tvniQM";
     const initialParams = new URLSearchParams(window.location.search);
-    let isRegisterRoute = initialParams.get("mode") === "register" && !initialParams.get("consultId");
-
+    // Step 13.5.4: retain only the intended screen, never tokens or profile data.
+    const routeKey = 'ncm.register.pending.v1';
+    function nestedParams(p) {
+      const state = p.get('liff.state') || '';
+      const q = state.indexOf('?');
+      return new URLSearchParams(q >= 0 ? state.slice(q+1).split('#')[0] : state);
+    }
+    function ncmIntent(p) {
+      const inner = nestedParams(p);
+      if (p.get('consultId') || inner.get('consultId')) return 'consult';
+      return p.get('mode') || inner.get('mode') || '';
+    }
+    const initialIntent = ncmIntent(initialParams);
+    let isRegisterRoute = initialIntent === 'register';
+    function pendingRegistration() {
+      try {
+        const age = Date.now() - Number(sessionStorage.getItem(routeKey));
+        return age >= 0 && age < 600000;
+      } catch (_) { return false; }
+    }
+    function rememberRoute(intent) {
+      try {
+        if (intent === 'register') sessionStorage.setItem(routeKey, String(Date.now()));
+        else if (intent) sessionStorage.removeItem(routeKey);
+      } catch (_) {}
+    }
+    rememberRoute(initialIntent);
+    function resolveRegistration(p) {
+      const after = ncmIntent(p);
+      if (initialIntent === 'consult' || after === 'consult') { rememberRoute('clear'); return false; }
+      return (after || initialIntent || (pendingRegistration() ? 'register' : '')) === 'register';
+    }
     // Decide the route after LIFF init, which may restore query parameters.
     // Registration may rely on the original DOM. Only replace it for Consult.
     function mountConsultLayout() {
@@ -332,7 +362,8 @@
           withLoginOnExternalBrowser: true
         });
         const params = new URLSearchParams(window.location.search);
-        isRegisterRoute = params.get("mode") === "register" && !params.get("consultId");
+        isRegisterRoute = resolveRegistration(params);
+        if (liff.isLoggedIn()) rememberRoute('clear');
         if (!isRegisterRoute) status = mountConsultLayout();
         setLoadingStatus(status, "STEP 3: LIFF initialized", "กำลังตรวจสอบการเข้าสู่ระบบ...");
         if (!liff.isLoggedIn()) {
@@ -340,33 +371,37 @@
           if (!isRegisterRoute) document.getElementById("statusCard").dataset.error = "true";
           return;
         }
+        const BACKEND_URL = "https://script.google.com/macros/s/AKfycbweDtqTMk4xpxnr8-4e3MAfCt3xLwKf5RRcXL9-R1h5nk4t4r3nY7xD9gG8eoZUlPBh/exec";
+        // Registration verifies the token in its existing backend handler.
+        if (isRegisterRoute) {
+          if (typeof window.renderNCMRegister !== "function") throw new Error("โหลดหน้าลงทะเบียนไม่ได้ กรุณาโหลดหน้าใหม่");
+          await window.renderNCMRegister(BACKEND_URL);
+          status.style.display = "none";
+          document.querySelector("h2").style.display = "none";
+          return;
+        }
         setLoadingStatus(status, "STEP 4: Getting LINE profile", "กำลังยืนยันตัวตนผ่าน LINE...");
         const profile = await liff.getProfile();
         setLoadingStatus(status, "STEP 5: LINE profile loaded", "กำลังตรวจสอบสิทธิ์รับ Consult...");
 
-        const consultId = params.get("consultId");
-        if (isRegisterRoute) {
-          status.textContent =
-            "LINE authentication successful | NCM: " +
-            profile.displayName + " | Consult ID: " +
-            (consultId || "ไม่พบ Consult ID");
-        }
+        const consultId = params.get("consultId") || nestedParams(params).get("consultId") ||
+          initialParams.get("consultId") || nestedParams(initialParams).get("consultId");
         const idToken = liff.getIDToken();
         if (!idToken) {
           throw new Error("ไม่พบ LINE ID token");
         }
-        const BACKEND_URL = "https://script.google.com/macros/s/AKfycbweDtqTMk4xpxnr8-4e3MAfCt3xLwKf5RRcXL9-R1h5nk4t4r3nY7xD9gG8eoZUlPBh/exec";
 
-        // Original registration flow — unchanged.
-        const mode = params.get("mode");
-        if (mode === "register" && !consultId) {
-          if (typeof window.renderNCMRegister !== "function") {
-            throw new Error("ไม่สามารถโหลดหน้าลงทะเบียน NCM ได้");
-          }
-          status.textContent = "STEP 6: Loading NCM Register";
-          await window.renderNCMRegister(BACKEND_URL);
-          status.style.display = "none";
-          document.querySelector("h2").style.display = "none";
+        if (!consultId) {
+          status.textContent = "ไม่พบ Consult ID หากต้องการรับปรึกษา ให้เปิดลิงก์จากข้อความแจ้งเตือน หรือเลือกลงทะเบียนด้านล่าง";
+          const openRegister = document.createElement("button");
+          openRegister.type = "button";
+          openRegister.textContent = "เปิดหน้าลงทะเบียน NCM";
+          openRegister.style.cssText = "display:block;margin:16px auto;padding:12px 18px;background:#71389e;color:white;border:0;border-radius:12px;cursor:pointer;font-size:16px";
+          openRegister.onclick = () => {
+            rememberRoute("register");
+            window.location.replace(window.location.pathname + "?mode=register");
+          };
+          status.after(openRegister);
           return;
         }
 
