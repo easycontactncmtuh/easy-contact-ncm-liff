@@ -6,8 +6,8 @@ window.renderNCMRegister = async function (backendUrl) {
   document.body.classList.add("ncm-register-mode");
   document.body.appendChild(root);
 
-  // UI only — registration actions, fields, permissions and backend contract
-  // below are kept exactly as in the existing production DEMO.
+  // Step 13.2: preserve the original registration form and add a separate
+  // authenticated service-content section for already registered NCM.
   root.innerHTML = `
     <style>
       body.ncm-register-mode {
@@ -417,6 +417,35 @@ window.renderNCMRegister = async function (backendUrl) {
 
     </form>
 
+    <form id="serviceContentForm" class="register-card" hidden>
+      <section class="register-section" aria-labelledby="serviceContentTitle">
+        <h3 id="serviceContentTitle" class="section-title">
+          <span class="section-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>
+          </span>
+          ข้อมูลกลุ่มโรคที่ให้บริการ
+        </h3>
+
+        <p class="required-note">กรอกเพิ่มเติมได้โดยไม่ต้องลงทะเบียนใหม่ ข้อมูลจะเผยแพร่หลังผู้ดูแลระบบตรวจสอบ</p>
+        <div id="serviceContentStatus" class="register-status" role="status" aria-live="polite" style="margin-bottom:16px;">
+          กำลังโหลดข้อมูลกลุ่มโรค...
+        </div>
+        <div class="field">
+          <label for="regPatientPopulation">ลักษณะผู้ป่วยที่อยู่ในความดูแล (ไม่บังคับ)</label>
+          <textarea id="regPatientPopulation" rows="4" maxlength="2000" disabled
+            placeholder="ระบุกลุ่มผู้ป่วยหรือขอบเขตผู้ป่วยที่ NCM รับผิดชอบ"></textarea>
+        </div>
+        <div class="field">
+          <label for="regReferralCriteria">เกณฑ์การส่งปรึกษา (ไม่บังคับ)</label>
+          <textarea id="regReferralCriteria" rows="5" maxlength="2000" disabled
+            placeholder="ระบุสถานการณ์หรือช่วงเวลาที่ควรส่งปรึกษา NCM"></textarea>
+          <small>กรอกเป็นข้อมูลทั่วไปของกลุ่มโรคเท่านั้น ห้ามระบุชื่อ HN หรือข้อมูลที่ระบุตัวผู้ป่วยได้</small>
+        </div>
+        <button id="serviceContentSave" type="submit" disabled>บันทึกข้อมูลกลุ่มโรค</button>
+        <button id="serviceContentRetry" type="button" hidden>โหลดข้อมูลอีกครั้ง</button>
+      </section>
+    </form>
+
     <footer class="register-footer">
       Ready and Easy Contact NCM<br>
       โรงพยาบาลธรรมศาสตร์เฉลิมพระเกียรติ
@@ -429,6 +458,15 @@ window.renderNCMRegister = async function (backendUrl) {
   const form = el("registerForm");
   const button = el("registerButton");
   const nameSelect = el("regName");
+
+  const serviceForm = el("serviceContentForm");
+  const serviceStatus = el("serviceContentStatus");
+  const serviceSave = el("serviceContentSave");
+  const serviceRetry = el("serviceContentRetry");
+  const servicePopulation = el("regPatientPopulation");
+  const serviceCriteria = el("regReferralCriteria");
+  let serviceLoaded = false;
+  let serviceBusy = false;
 
   let registered = false;
   let registrationList = [];
@@ -473,6 +511,71 @@ window.renderNCMRegister = async function (backendUrl) {
 
   }
 
+  function setServiceBusy(busy) {
+    serviceBusy = busy;
+    servicePopulation.disabled = busy || !serviceLoaded;
+    serviceCriteria.disabled = busy || !serviceLoaded;
+    serviceSave.disabled = busy || !serviceLoaded;
+    serviceRetry.disabled = busy;
+  }
+
+  function showServiceContent(content, prefix = "") {
+    if (!content || typeof content.patientPopulation !== "string" ||
+        typeof content.referralCriteria !== "string") {
+      throw new Error("รูปแบบข้อมูลกลุ่มโรคไม่ถูกต้อง");
+    }
+    servicePopulation.value = content.patientPopulation;
+    serviceCriteria.value = content.referralCriteria;
+    const state = content.serviceContentStatus || "ยังไม่ได้กรอกข้อมูล";
+    serviceStatus.textContent = prefix + "สถานะข้อมูล: " + state;
+    serviceStatus.style.background = state === "ผ่านการตรวจสอบ"
+      ? "#DCFCE7" : state === "รอตรวจสอบ" ? "#FEF3C7" : "#F0EDF3";
+  }
+
+  async function loadServiceContent() {
+    if (serviceBusy) return;
+    serviceLoaded = false;
+    serviceRetry.hidden = true;
+    setServiceBusy(true);
+    serviceStatus.textContent = "กำลังโหลดข้อมูลกลุ่มโรค...";
+    serviceStatus.style.background = "#F1E8FA";
+    try {
+      const result = await callBackend("getNCMServiceContent");
+      showServiceContent(result.content);
+      serviceLoaded = true;
+    } catch (error) {
+      serviceStatus.textContent = "โหลดข้อมูลกลุ่มโรคไม่สำเร็จ: " + error.message;
+      serviceStatus.style.background = "#FEE2E2";
+      serviceRetry.hidden = false;
+    } finally {
+      setServiceBusy(false);
+    }
+  }
+
+  serviceRetry.addEventListener("click", loadServiceContent);
+  serviceForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!serviceLoaded || serviceBusy || serviceForm.hidden) return;
+    setServiceBusy(true);
+    serviceSave.textContent = "กำลังบันทึกข้อมูล...";
+    try {
+      const result = await callBackend("updateNCMServiceContent", {
+        patientPopulation: servicePopulation.value.trim(),
+        referralCriteria: serviceCriteria.value.trim()
+      });
+      showServiceContent(result.content,
+        result.changed === false ? "ไม่มีข้อมูลเปลี่ยนแปลง | " : "บันทึกข้อมูลสำเร็จ | ");
+    } catch (error) {
+      serviceStatus.textContent = "ยังไม่สามารถยืนยันผลการบันทึก: " + error.message +
+        " กรุณาตรวจสอบข้อมูลก่อนบันทึกอีกครั้ง";
+      serviceStatus.style.background = "#FEE2E2";
+      // Preserve the user's unsaved draft on error.
+    } finally {
+      setServiceBusy(false);
+      serviceSave.textContent = "บันทึกข้อมูลกลุ่มโรค";
+    }
+  });
+
   function fillProfile(profile) {
 
     el("regDisease").value =
@@ -498,6 +601,7 @@ window.renderNCMRegister = async function (backendUrl) {
   async function loadRegistration() {
 
     form.hidden = true;
+    serviceForm.hidden = true;
 
     const result = await callBackend(
       "getNCMRegistrationProfile"
@@ -549,6 +653,12 @@ window.renderNCMRegister = async function (backendUrl) {
       button.textContent = "บันทึกการแก้ไขข้อมูล";
 
       form.hidden = false;
+
+      // New section only for the already registered, editable statuses.
+      // Do not reload a successfully loaded section when the old profile is saved:
+      // any unsaved service-content draft remains in the form.
+      serviceForm.hidden = false;
+      if (!serviceLoaded && !serviceBusy) await loadServiceContent();
 
     } else {
 
