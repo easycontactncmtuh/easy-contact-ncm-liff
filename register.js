@@ -326,6 +326,10 @@ window.renderNCMRegister = async function (backendUrl) {
       กำลังตรวจสอบข้อมูลการลงทะเบียน...
     </div>
 
+    <div id="regRecovery" hidden>
+      <button type="button" id="regLoginAgain">เข้าสู่ระบบด้วย LINE อีกครั้ง</button>
+    </div>
+
     <form id="registerForm"
           class="register-card"
           hidden>
@@ -501,7 +505,46 @@ window.renderNCMRegister = async function (backendUrl) {
     "ระงับสิทธิ์การใช้งาน": "#E5E7EB"
   };
 
+  // Step 13.5.2: user-initiated recovery for the registration page only.
+  const recovery = el("regRecovery");
+  const again = el("regLoginAgain");
+  let expired = false;
+  let restarting = false;
+  function handleExpired(error) {
+    if (!expired && !/\bid\s*token\s+(?:has\s+)?expired\b/i.test(String(error && error.message))) return false;
+    expired = true;
+    const inside = liff.isInClient();
+    status.style.background = "#FFF0CD";
+    status.textContent = "เซสชัน LINE หมดอายุ " +
+      (inside ? "กรุณาปิดหน้าต่างนี้แล้วเปิดลิงก์ลงทะเบียนใหม่ใน LINE" :
+        "กรุณาเข้าสู่ระบบอีกครั้งด้วยบัญชี LINE เดิม") +
+      ((!form.hidden || !serviceForm.hidden) ?
+        " คัดลอกข้อความที่ยังไม่ได้บันทึกไว้ก่อนออกจากหน้านี้ แล้วตรวจข้อมูลหลังเข้าสู่ระบบก่อนบันทึกซ้ำ" : "");
+    recovery.hidden = inside;
+    button.disabled = true;
+    serviceSave.disabled = true;
+    serviceRetry.hidden = true;
+    status.scrollIntoView({block:"center"});
+    return true;
+  }
+  again.addEventListener("click", () => {
+    if (!expired || restarting || liff.isInClient()) return;
+    if ((!form.hidden || !serviceForm.hidden) &&
+        !window.confirm("ข้อมูลที่ยังไม่ได้บันทึกอาจหายไป ต้องการเข้าสู่ระบบใหม่หรือไม่")) return;
+    restarting = true;
+    again.disabled = true;
+    try {
+      liff.logout();
+      window.location.replace("https://liff.line.me/2011629396-n8tvniQM?mode=register");
+    } catch (error) {
+      status.textContent = "เปิดหน้าเข้าสู่ระบบไม่ได้ กรุณาปิดแท็บแล้วเปิดลิงก์ลงทะเบียนใหม่";
+      restarting = false;
+      again.disabled = false;
+    }
+  });
+
   async function callBackend(action, formData) {
+    if (expired) throw new Error("เซสชัน LINE หมดอายุ");
 
     const idToken = liff.getIDToken();
 
@@ -537,7 +580,7 @@ window.renderNCMRegister = async function (backendUrl) {
     serviceBusy = busy;
     servicePopulation.disabled = busy || !serviceLoaded;
     serviceCriteria.disabled = busy || !serviceLoaded;
-    serviceSave.disabled = busy || !serviceLoaded;
+    serviceSave.disabled = expired || busy || !serviceLoaded;
     serviceRetry.disabled = busy;
   }
 
@@ -566,6 +609,7 @@ window.renderNCMRegister = async function (backendUrl) {
       showServiceContent(result.content);
       serviceLoaded = true;
     } catch (error) {
+      if (handleExpired(error)) return;
       serviceStatus.textContent = "โหลดข้อมูลกลุ่มโรคไม่สำเร็จ: " + error.message;
       serviceStatus.style.background = "#FEE2E2";
       serviceRetry.hidden = false;
@@ -588,6 +632,7 @@ window.renderNCMRegister = async function (backendUrl) {
       showServiceContent(result.content,
         result.changed === false ? "ไม่มีข้อมูลเปลี่ยนแปลง | " : "บันทึกข้อมูลสำเร็จ | ");
     } catch (error) {
+      if (handleExpired(error)) return;
       serviceStatus.textContent = "ยังไม่สามารถยืนยันผลการบันทึก: " + error.message +
         " กรุณาตรวจสอบข้อมูลก่อนบันทึกอีกครั้ง";
       serviceStatus.style.background = "#FEE2E2";
@@ -788,6 +833,7 @@ window.renderNCMRegister = async function (backendUrl) {
       await callBackend(action, formData);
 
       await loadRegistration();
+      if (expired) return;
 
       if (submittedGmail && gmailInput.value.trim().toLowerCase() !== submittedGmail) {
         status.textContent = "ข้อมูลที่โหลดกลับมายังไม่ตรงกับ Gmail ที่ส่ง กรุณาตรวจสอบคอลัมน์ V ก่อนบันทึกซ้ำ";
@@ -800,6 +846,7 @@ window.renderNCMRegister = async function (backendUrl) {
         status.textContent;
 
     } catch (error) {
+      if (handleExpired(error)) return;
 
       status.textContent =
         "ไม่สามารถยืนยันผลการบันทึกได้: " +
@@ -810,7 +857,7 @@ window.renderNCMRegister = async function (backendUrl) {
 
     } finally {
 
-      button.disabled = false;
+      button.disabled = expired;
 
       button.textContent = registered
         ? "บันทึกการแก้ไขข้อมูล"
@@ -825,6 +872,7 @@ window.renderNCMRegister = async function (backendUrl) {
     await loadRegistration();
 
   } catch (error) {
+      if (handleExpired(error)) return;
 
     status.textContent =
       "เกิดข้อผิดพลาด: " + error.message;
