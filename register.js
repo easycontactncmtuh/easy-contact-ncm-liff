@@ -395,6 +395,13 @@ window.renderNCMRegister = async function (backendUrl) {
           <input id="regMobilePhone" type="tel" aria-describedby="regMobileHint">
           <small id="regMobileHint">สำหรับประสานงานภายใน ไม่แสดงในทำเนียบ NCM</small>
         </div>
+        <div class="field">
+          <label for="regGmail">Gmail <span id="regGmailRule"></span></label>
+          <input id="regGmail" type="email" inputmode="email" autocomplete="email"
+            autocapitalize="none" spellcheck="false" placeholder="name@gmail.com"
+            aria-describedby="regGmailHint">
+          <small id="regGmailHint"></small>
+        </div>
       </section>
 
       <section class="register-section" aria-labelledby="ncmConfirmTitle">
@@ -469,6 +476,21 @@ window.renderNCMRegister = async function (backendUrl) {
   let serviceBusy = false;
 
   let registered = false;
+  const gmailInput = el("regGmail");
+  function checkGmail() {
+    const email = gmailInput.value.trim().toLowerCase();
+    let message = "";
+    if (!email && gmailInput.required) {
+      message = "กรุณากรอก Gmail สำหรับการลงทะเบียนใหม่";
+    } else if (email && (email.length > 74 ||
+        !/^[a-z0-9]+(?:\.[a-z0-9]+)*(?:\+[a-z0-9_-]+(?:\.[a-z0-9_-]+)*)?@gmail\.com$/.test(email))) {
+      message = "กรุณากรอก Gmail ให้ถูกต้อง โดยใช้ @gmail.com เท่านั้น";
+    }
+    gmailInput.setCustomValidity(message);
+    return !message;
+  }
+  gmailInput.addEventListener("input", checkGmail);
+  gmailInput.addEventListener("change", checkGmail);
   let registrationList = [];
 
   const statusColors = {
@@ -596,6 +618,15 @@ window.renderNCMRegister = async function (backendUrl) {
     el("regMobilePhone").value =
       profile.mobilePhone || "";
 
+    gmailInput.required = !registered;
+    gmailInput.value = registered ? (profile.gmail || "") : "";
+    gmailInput.setCustomValidity("");
+    const rule = el("regGmailRule");
+    rule.textContent = registered ? "(ไม่บังคับ)" : "*";
+    rule.className = registered ? "" : "required";
+    el("regGmailHint").textContent = "ใช้เฉพาะ @gmail.com สำหรับประสานงานภายใน ไม่แสดงในทำเนียบ NCM" +
+      (registered && profile.gmail ? " หากเว้นว่าง ระบบจะเก็บ Gmail เดิมไว้" : "");
+
   }
 
   async function loadRegistration() {
@@ -718,6 +749,11 @@ window.renderNCMRegister = async function (backendUrl) {
 
     event.preventDefault();
 
+    if (!checkGmail()) {
+      gmailInput.reportValidity();
+      return;
+    }
+    const submittedGmail = gmailInput.value.trim().toLowerCase();
     button.disabled = true;
     button.textContent = "กำลังบันทึกข้อมูล...";
 
@@ -740,7 +776,8 @@ window.renderNCMRegister = async function (backendUrl) {
           el("regServiceScope").value.trim(),
 
         mobilePhone:
-          el("regMobilePhone").value.trim()
+          el("regMobilePhone").value.trim(),
+        gmail: submittedGmail
 
       };
 
@@ -751,6 +788,12 @@ window.renderNCMRegister = async function (backendUrl) {
       await callBackend(action, formData);
 
       await loadRegistration();
+
+      if (submittedGmail && gmailInput.value.trim().toLowerCase() !== submittedGmail) {
+        status.textContent = "ข้อมูลที่โหลดกลับมายังไม่ตรงกับ Gmail ที่ส่ง กรุณาตรวจสอบคอลัมน์ V ก่อนบันทึกซ้ำ";
+        status.style.background = "#FEF3C7";
+        return;
+      }
 
       status.textContent =
         "บันทึกข้อมูลสำเร็จ | " +
