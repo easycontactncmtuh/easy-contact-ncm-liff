@@ -511,7 +511,7 @@ window.renderNCMRegister = async function (backendUrl) {
   let expired = false;
   let restarting = false;
   function handleExpired(error) {
-    if (!expired && !/\bid\s*token\s+(?:has\s+)?expired\b/i.test(String(error && error.message))) return false;
+    if (!expired && error.message !== "ไม่พบ LINE ID token" && !/\bid\s*token\s+(?:has\s+)?expired\b/i.test(String(error && error.message))) return false;
     expired = true;
     const inside = liff.isInClient();
     status.style.background = "#FFF0CD";
@@ -535,7 +535,10 @@ window.renderNCMRegister = async function (backendUrl) {
     again.disabled = true;
     try {
       liff.logout();
-      window.location.replace("https://liff.line.me/2011629396-n8tvniQM?mode=register");
+      // Same tab, fixed app path. No OAuth parameters, tokens or form contents stored.
+      try { window.sessionStorage.setItem("ncm.register.pending.v1", String(Date.now())); } catch (_) {}
+      const redirectUri = window.location.origin + window.location.pathname + "?mode=register";
+      liff.login({redirectUri});
     } catch (error) {
       status.textContent = "เปิดหน้าเข้าสู่ระบบไม่ได้ กรุณาปิดแท็บแล้วเปิดลิงก์ลงทะเบียนใหม่";
       restarting = false;
