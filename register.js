@@ -326,6 +326,16 @@ window.renderNCMRegister = async function (backendUrl) {
       กำลังตรวจสอบข้อมูลการลงทะเบียน...
     </div>
 
+    <form id="inviteForm" class="register-card" hidden>
+      <section class="register-section">
+        <h3 class="section-title">ลงทะเบียน NCM ครั้งแรก</h3>
+        <label for="inviteInput">รหัสลงทะเบียนจากผู้ดูแล</label>
+        <input type="password" id="inviteInput" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="64">
+        <p>กรอกรหัสเพื่อเลือกรายชื่อของตนเอง ผู้ดูแลจะตรวจสอบก่อนอนุมัติสิทธิ์</p>
+        <a href="./privacy.html" target="_blank" rel="noopener noreferrer">อ่านประกาศความเป็นส่วนตัว</a>
+        <button type="submit" id="inviteSubmit">ตรวจสอบรหัส</button>
+      </section>
+    </form>
     <div id="regRecovery" hidden>
       <button type="button" id="regLoginAgain">เข้าสู่ระบบด้วย LINE อีกครั้ง</button>
     </div>
@@ -546,6 +556,10 @@ window.renderNCMRegister = async function (backendUrl) {
     }
   });
 
+  let inviteCode = "";
+  const inviteForm = el("inviteForm");
+  const inviteInput = el("inviteInput");
+  const inviteSubmit = el("inviteSubmit");
   async function callBackend(action, formData) {
     if (expired) throw new Error("เซสชัน LINE หมดอายุ");
 
@@ -562,6 +576,7 @@ window.renderNCMRegister = async function (backendUrl) {
       },
       body: JSON.stringify({
         action: action,
+        inviteCode: ["getNCMRegistrationList","registerNCM"].includes(action) ? inviteCode : undefined,
         idToken: idToken,
         formData: formData
       })
@@ -689,6 +704,8 @@ window.renderNCMRegister = async function (backendUrl) {
     const profile = result.profile;
 
     registered = profile.registered;
+    inviteForm.hidden = true;
+    if (registered) inviteCode = "";
 
     nameSelect.replaceChildren(
       new Option("กรุณาเลือกรายชื่อ NCM", "")
@@ -747,6 +764,11 @@ window.renderNCMRegister = async function (backendUrl) {
       status.style.background =
         statusColors["ยังไม่ได้ลงทะเบียน"];
 
+      if (!inviteCode) {
+        status.textContent = "กรุณากรอกรหัสลงทะเบียนก่อนเลือกรายชื่อ";
+        inviteForm.hidden = false;
+        return;
+      }
       const listResult = await callBackend(
         "getNCMRegistrationList"
       );
@@ -782,6 +804,24 @@ window.renderNCMRegister = async function (backendUrl) {
     }
 
   }
+
+  inviteForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (inviteSubmit.disabled || expired) return;
+    inviteCode = inviteInput.value.trim().toUpperCase();
+    inviteInput.value = "";
+    if (!inviteCode) return;
+    inviteSubmit.disabled = true;
+    status.textContent = "กำลังตรวจสอบรหัส…";
+    try { await loadRegistration(); }
+    catch(error) {
+      inviteCode = "";
+      if (handleExpired(error)) return;
+      inviteForm.hidden = false;
+      status.textContent = error.message;
+      status.style.background = "#FEE2E2";
+    } finally { inviteSubmit.disabled = expired; }
+  });
 
   nameSelect.addEventListener("change", () => {
 
@@ -834,6 +874,7 @@ window.renderNCMRegister = async function (backendUrl) {
         : "registerNCM";
 
       await callBackend(action, formData);
+      inviteCode = "";
 
       await loadRegistration();
       if (expired) return;
