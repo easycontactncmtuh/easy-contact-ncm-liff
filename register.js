@@ -315,8 +315,8 @@ window.renderNCMRegister = async function (backendUrl) {
 
     <header class="register-header">
       <div class="brand">READY AND EASY CONTACT • NCM TUH</div>
-      <h2>ลงทะเบียน NCM</h2>
-      <p class="subtitle">ระบบลงทะเบียนพยาบาลผู้จัดการรายกรณี</p>
+      <h2>ลงทะเบียน NCM / APN</h2>
+      <p class="subtitle">สำหรับพยาบาลผู้จัดการรายกรณีและผู้ปฏิบัติการพยาบาลขั้นสูง</p>
     </header>
 
     <div id="registerStatus"
@@ -328,7 +328,7 @@ window.renderNCMRegister = async function (backendUrl) {
 
     <form id="inviteForm" class="register-card" hidden>
       <section class="register-section">
-        <h3 class="section-title">ลงทะเบียน NCM ครั้งแรก</h3>
+        <h3 class="section-title">ลงทะเบียน NCM / APN ครั้งแรก</h3>
         <label for="inviteInput">รหัสลงทะเบียนจากผู้ดูแล</label>
         <input type="password" id="inviteInput" autocomplete="off" autocapitalize="none" spellcheck="false" required maxlength="64">
         <p>กรอกรหัสเพื่อเลือกรายชื่อของตนเอง ผู้ดูแลจะตรวจสอบก่อนอนุมัติสิทธิ์</p>
@@ -357,10 +357,15 @@ window.renderNCMRegister = async function (backendUrl) {
         <div class="field">
           <label for="regName">ชื่อ-นามสกุล <span class="required">*</span></label>
           <select id="regName" required>
-            <option value="">กรุณาเลือกรายชื่อ NCM</option>
+            <option value="">กรุณาเลือกรายชื่อผู้รับปรึกษา</option>
           </select>
         </div>
 
+        <div class="field">
+          <label for="regRole">บทบาทผู้รับปรึกษา</label>
+          <output id="regRole" for="regName" aria-live="polite"
+            style="display:block;padding:12px 14px;border-radius:14px;line-height:1.6;overflow-wrap:anywhere"></output>
+        </div>
         <div class="field">
           <label for="regDisease">กลุ่มโรคที่รับผิดชอบ</label>
           <input id="regDisease" readonly>
@@ -407,7 +412,7 @@ window.renderNCMRegister = async function (backendUrl) {
         <div class="field">
           <label for="regMobilePhone">เบอร์โทรศัพท์มือถือ (ไม่บังคับ)</label>
           <input id="regMobilePhone" type="tel" aria-describedby="regMobileHint">
-          <small id="regMobileHint">สำหรับประสานงานภายใน ไม่แสดงในทำเนียบ NCM</small>
+          <small id="regMobileHint">สำหรับประสานงานภายใน ไม่แสดงในทำเนียบผู้รับปรึกษา</small>
         </div>
         <div class="field">
           <label for="regGmail">Gmail <span id="regGmailRule"></span></label>
@@ -454,12 +459,12 @@ window.renderNCMRegister = async function (backendUrl) {
         <div class="field">
           <label for="regPatientPopulation">ลักษณะผู้ป่วยที่อยู่ในความดูแล (ไม่บังคับ)</label>
           <textarea id="regPatientPopulation" rows="4" maxlength="2000" disabled
-            placeholder="ระบุกลุ่มผู้ป่วยหรือขอบเขตผู้ป่วยที่ NCM รับผิดชอบ"></textarea>
+            placeholder="ระบุกลุ่มผู้ป่วยหรือขอบเขตผู้ป่วยที่ท่านรับผิดชอบ"></textarea>
         </div>
         <div class="field">
           <label for="regReferralCriteria">เกณฑ์การส่งปรึกษา (ไม่บังคับ)</label>
           <textarea id="regReferralCriteria" rows="5" maxlength="2000" disabled
-            placeholder="ระบุสถานการณ์หรือช่วงเวลาที่ควรส่งปรึกษา NCM"></textarea>
+            placeholder="ระบุสถานการณ์หรือช่วงเวลาที่ควรส่งปรึกษา"></textarea>
           <small>กรอกเป็นข้อมูลทั่วไปของกลุ่มโรคเท่านั้น ห้ามระบุชื่อ HN หรือข้อมูลที่ระบุตัวผู้ป่วยได้</small>
         </div>
         <button id="serviceContentSave" type="submit" disabled>บันทึกข้อมูลกลุ่มโรค</button>
@@ -662,6 +667,18 @@ window.renderNCMRegister = async function (backendUrl) {
   });
 
   function fillProfile(profile) {
+    const roleBox = el("regRole");
+    const role = profile.role;
+    const [label, bg, fg] = role === "APN"
+      ? ["APN • ผู้ปฏิบัติการพยาบาลขั้นสูง", "#DCFCE7", "#135336"]
+      : role === "NCM"
+      ? ["NCM • พยาบาลผู้จัดการรายกรณี", "#F1E8FA", "#572284"]
+      : profile.ncmId
+      ? ["ไม่พบบทบาท กรุณาติดต่อผู้ดูแลทะเบียน", "#FFF1CF", "#744308"]
+      : ["แสดงอัตโนมัติเมื่อเลือกชื่อ", "#F6F4F9", "#655A70"];
+    roleBox.textContent = label;
+    roleBox.style.background = bg;
+    roleBox.style.color = fg;
 
     el("regDisease").value =
       profile.diseaseGroup || "";
@@ -687,7 +704,7 @@ window.renderNCMRegister = async function (backendUrl) {
     const rule = el("regGmailRule");
     rule.textContent = registered ? "(ไม่บังคับ)" : "*";
     rule.className = registered ? "" : "required";
-    el("regGmailHint").textContent = "ใช้เฉพาะ @gmail.com สำหรับประสานงานภายใน ไม่แสดงในทำเนียบ NCM" +
+    el("regGmailHint").textContent = "ใช้เฉพาะ @gmail.com สำหรับประสานงานภายใน ไม่แสดงในทำเนียบผู้รับปรึกษา" +
       (registered && profile.gmail ? " หากเว้นว่าง ระบบจะเก็บ Gmail เดิมไว้" : "");
 
   }
@@ -708,7 +725,7 @@ window.renderNCMRegister = async function (backendUrl) {
     if (registered) inviteCode = "";
 
     nameSelect.replaceChildren(
-      new Option("กรุณาเลือกรายชื่อ NCM", "")
+      new Option("กรุณาเลือกรายชื่อผู้รับปรึกษา", "")
     );
 
     el("regConfirm").checked = false;
