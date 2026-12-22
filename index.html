@@ -446,7 +446,44 @@
         // No Consult details are displayed before backend verification succeeds.
         document.getElementById("ncmVerifiedName").textContent = result.ncmName || result.displayName || profile.displayName || "NCM";
         document.getElementById("visibleConsultId").textContent = result.consultId || consultId || "ไม่พบ Consult ID";
-        renderConsultContent(consultContent, result.consultContent);
+        // แทนที่บรรทัด renderConsultContent(consultContent, result.consultContent);
+// ใน index.html ภายในส่วนที่ตรวจสอบผล verifyNCM สำเร็จ
+if (result.success !== true || result.authorized !== true ||
+    result.consultId !== consultId || !result.details) {
+  throw new Error("ไม่พบรายละเอียดที่ยืนยันสิทธิ์แล้ว กรุณาเปิดรายการใหม่");
+}
+renderConsultContent(consultContent, result.consultContent);
+const d = result.details;
+const topicBox = consultContent.closest("#consultDetail");
+function makeDetailsPanel(title, fields) {
+  const section = document.createElement("section");
+  section.style.cssText = "margin:16px 0;overflow-wrap:anywhere;color:#352942";
+  const heading = document.createElement("h3");
+  heading.textContent = title;
+  heading.style.cssText = "font-size:17px;color:#632b8e;margin:0 0 8px;border-left:4px solid #ffd442;padding-left:10px";
+  section.append(heading);
+  for (const [label,value] of fields) {
+    const line = document.createElement("div");
+    line.style.cssText = "display:grid;grid-template-columns:35% 1fr;gap:8px;padding:7px 0;border-bottom:1px solid #eee9f3;font-size:15px;line-height:1.55";
+    const key = document.createElement("span");
+    key.style.color = "#706579";
+    key.textContent = label;
+    const val = document.createElement("strong");
+    val.style.whiteSpace = "pre-wrap";
+    val.textContent = String(value || "").trim() || "—";
+    line.append(key,val);
+    section.append(line);
+  }
+  return section;
+}
+topicBox.before(makeDetailsPanel("ข้อมูลผู้ป่วย", [
+  ["ชื่อ–สกุล",d.patientName],["HN",d.hn],["AN",d.an],
+  ["Diagnosis",d.diagnosis],["กลุ่มโรค",d.disease]
+]));
+topicBox.after(makeDetailsPanel("ข้อมูลผู้ส่งปรึกษา", [
+  ["หน่วยงาน",d.unit],["ผู้ส่ง",d.sender],["ติดต่อกลับ",d.callback],["เวลาส่ง",d.sentAt]
+]));
+
 
         if (result.isAssessed) {
           renderConsultStage("assessed");
