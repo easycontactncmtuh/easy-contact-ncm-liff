@@ -165,7 +165,7 @@
       <header class="hero">
         <div class="brand">READY AND EASY CONTACT • NCM TUH</div>
         <h2>รับปรึกษาผู้ป่วย</h2>
-        <p class="subtitle">ระบบสำหรับพยาบาลผู้จัดการรายกรณี</p>
+        <p class="subtitle">สำหรับพยาบาลผู้จัดการรายกรณีและผู้ปฏิบัติการพยาบาลขั้นสูง</p>
       </header>
 
       <div id="statusCard" class="card waiting">
@@ -179,7 +179,7 @@
             <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/><path d="m16 4 2 2 3-3"/></svg>
           </span>
           <div class="identity-copy">
-            <p class="micro">ผู้รับปรึกษา (NCM)</p>
+            <p class="micro" id="recipientLabel">ผู้รับปรึกษา</p>
             <p class="identity-name" id="ncmVerifiedName"></p>
           </div>
           <span class="verified">✓ ยืนยันสิทธิ์แล้ว</span>
@@ -444,7 +444,12 @@
         const assessStatus = document.getElementById("assessStatus");
 
         // No Consult details are displayed before backend verification succeeds.
-        document.getElementById("ncmVerifiedName").textContent = result.ncmName || result.displayName || profile.displayName || "NCM";
+        const label = document.getElementById("recipientLabel");
+        const role = result.recipientRole;
+        label.textContent = role === "APN" ? "ผู้รับปรึกษา (APN)" :
+          role === "NCM" ? "ผู้รับปรึกษา (NCM)" : "ผู้รับปรึกษา";
+        label.style.color = role === "APN" ? "#135336" : "#572284";
+        document.getElementById("ncmVerifiedName").textContent = result.ncmName || result.displayName || profile.displayName || "ผู้รับปรึกษา";
         document.getElementById("visibleConsultId").textContent = result.consultId || consultId || "ไม่พบ Consult ID";
         // แทนที่บรรทัด renderConsultContent(consultContent, result.consultContent);
 // ใน index.html ภายในส่วนที่ตรวจสอบผล verifyNCM สำเร็จ
